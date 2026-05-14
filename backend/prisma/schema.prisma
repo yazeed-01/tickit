@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  STUDENT
+  ORGANIZER
+  ADMIN
+}
+
+enum EventType {
+  WORKSHOP
+  SEMINAR
+  CLUB_SOCIAL
+  SPORTS_ACTIVITY
+}
+
+enum Category {
+  EDUCATIONAL
+  SOCIAL
+  SPORTS
+  CULTURAL
+  TECHNICAL
+}
+
+enum EventStatus {
+  OPEN
+  CLOSED
+  COMPLETED
+  EXPIRED
+}
+
+enum ReservationStatus {
+  RESERVED
+  CANCELLED
+  ATTENDED
+  ABSENT
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  password      String
+  faculty       String
+  department    String
+  admissionYear Int
+  role          Role      @default(STUDENT)
+  isBlocked     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  organizedEvents Event[]        @relation("OrganizerEvents")
+  reservations    Reservation[]
+  waitlists       Waitlist[]
+  notifications   Notification[]
+  reviews         Review[]
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  title       String
+  description String      @db.Text
+  organizerId String
+  department  String
+  date        DateTime
+  location    String
+  lat         Float?
+  lng         Float?
+  capacity    Int
+  seatsLeft   Int
+  category    Category
+  type        EventType
+  status      EventStatus @default(OPEN)
+  imageUrl    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  organizer    User          @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
+  reservations Reservation[]
+  waitlists    Waitlist[]
+  reviews      Review[]
+}
+
+model Reservation {
+  id        String            @id @default(cuid())
+  userId    String
+  eventId   String
+  status    ReservationStatus @default(RESERVED)
+  qrCode    String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Waitlist {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  position  Int
+  createdAt DateTime @default(now())
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // RESERVATION_CONFIRMED | RESERVATION_CANCELLED | WAITLIST_PROMOTED | EVENT_UPDATED | REMINDER
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  rating    Int      // 1-5
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
